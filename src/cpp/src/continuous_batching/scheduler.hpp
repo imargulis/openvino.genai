@@ -95,6 +95,9 @@ private:
     size_t m_snapkv_window_size = 1;
     bool m_is_validation_mode_enabled = true;
     std::map<uint64_t, size_t> m_expected_num_scheduled_tokens;
+    // The draft pairs each of its tokens with the hidden state of the token before it, as EAGLE3 and MTP drafts do,
+    // so its prompt is one token shorter.
+    bool m_has_shifted_draft = false;
 
     class LinearAttentionReservationTransaction {
     public:
@@ -533,6 +536,10 @@ public:
         m_expected_num_scheduled_tokens.erase(request_id);
     }
 
+    void set_has_shifted_draft(bool has_shifted_draft) {
+        m_has_shifted_draft = has_shifted_draft;
+    }
+
 private:
     static size_t _num_running_sequence_groups(const std::vector<SequenceGroup::Ptr>& sequence_groups) {
         size_t num_running = 0;
@@ -647,6 +654,21 @@ private:
         return std::min(num_scheduled_tokens, num_available_tokens - validation_window);
     }
 
+    // A prompt chunk that stops one token before the end of the prompt ends the prompt of a shifted draft, which then
+    // proposes candidates before this model has sampled a token. Their validation window would start at the last
+    // prompt token and run as a prompt chunk: without the tree mask of an EAGLE3 tree and without the
+    // linear-attention commit of a speculative window. The chunk stops a token earlier, and the next one runs the
+    // prompt to its end.
+    size_t _fit_shifted_draft_prompt(SequenceGroup::CPtr sequence_group, size_t num_scheduled_tokens) const {
+        if (!m_has_shifted_draft || num_scheduled_tokens == 0 ||
+            sequence_group->get_running_sequences().front()->get_generated_len() > 0) {
+            return num_scheduled_tokens;
+        }
+        const bool stops_before_last_token =
+            sequence_group->get_num_processed_tokens() + num_scheduled_tokens + 1 == sequence_group->get_prompt_len();
+        return stops_before_last_token ? num_scheduled_tokens - 1 : num_scheduled_tokens;
+    }
+
     void _schedule_prompt_phase_dynamic_split_fuse(
         std::vector<SequenceGroup::Ptr>& sequence_groups,
         Output& scheduler_output,
@@ -693,6 +715,7 @@ private:
                 }
                 num_scheduled_tokens = std::min(num_scheduled_tokens, m_cache_orchestrator->available_token_slots(sequence_group));
                 num_scheduled_tokens = _fit_validation_window(sequence_group, num_available_tokens, num_scheduled_tokens);
+                num_scheduled_tokens = _fit_shifted_draft_prompt(sequence_group, num_scheduled_tokens);
 
                 if (num_scheduled_tokens > 0) {
                     // allocate KV blocks if required

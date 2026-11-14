@@ -1752,6 +1752,48 @@ def test_eagle3_with_deferred_prompts_matches_main_only(eagle3_model_paths: tupl
     _assert_eagle3_matches_main_only(eagle3_model_paths, 5, config)
 
 
+# The draft prompt is one token shorter than the target prompt. With these budgets the target splits a prompt one token
+# before its end, where the draft would end its prompt and propose a tree before the target sampled a token.
+@pytest.mark.parametrize("max_num_batched_tokens", [7, 8, 16])
+def test_eagle3_tree_with_split_prompts_matches_main_only(
+    eagle3_model_paths: tuple[Path, Path], max_num_batched_tokens: int
+):
+    config = GenerationConfig(
+        max_new_tokens=32, ignore_eos=True, num_assistant_tokens=6, branching_factor=2, tree_depth=3
+    )
+    _assert_eagle3_matches_main_only(eagle3_model_paths, max_num_batched_tokens, config)
+
+
+def _generate_ids_by_steps(pipe: ContinuousBatchingPipeline, config: GenerationConfig) -> list[list[int]]:
+    handles = [pipe.add_request(request_id, prompt, [], config) for request_id, prompt in enumerate(SPLIT_PROMPTS)]
+    while pipe.has_non_finished_requests():
+        pipe.step()
+    return [list(handle.read_all()[0].generated_ids) for handle in handles]
+
+
+# As for the EAGLE3 tree: a validation window of the MTP draft must not start at the last prompt token, where the
+# linear-attention state of the target is updated as for a prompt chunk.
+def test_qwen35_mtp_with_split_prompts_matches_main_only(qwen35_mtp_model_path: Path):
+    properties = {hints.inference_precision: ov.Type.f32, hints.kv_cache_precision: ov.Type.f32}
+    config = GenerationConfig(max_new_tokens=32, ignore_eos=True, apply_chat_template=False)
+    main_only = ContinuousBatchingPipeline(
+        qwen35_mtp_model_path, _split_prompts_scheduler_config(256, 4), "CPU", properties
+    )
+    reference = _generate_ids_by_steps(main_only, config)
+    del main_only
+    gc.collect()
+
+    mtp_pipe = ContinuousBatchingPipeline(
+        qwen35_mtp_model_path,
+        _split_prompts_scheduler_config(4, 4),
+        "CPU",
+        {**properties, "draft_model": draft_model(qwen35_mtp_model_path, "CPU", **properties)},
+    )
+    config.num_assistant_tokens = 3
+
+    assert _generate_ids_by_steps(mtp_pipe, config) == reference
+
+
 def test_eagle3_counts_the_tree_window_that_ends_a_request():
     # The second token of the target stops each request, so the tree the target validates after the first token ends
     # the request.
