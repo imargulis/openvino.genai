@@ -1633,18 +1633,13 @@ std::vector<SequenceGroupSamplingInfo> Sampler::_sample_blocks(const std::vector
                     return tokens->size();
                 }
                 std::vector<float> row(vocab_size);
-                int64_t previous_token = blocks[block].anchor_token;
                 size_t position = 0;
                 for (; position < blocks[block].num_candidates; ++position) {
-                    if (!m_block_row_source->fill_row(block, position, previous_token, row.data())) {
-                        break;
-                    }
+                    m_block_row_source->fill_row(block, position, row.data());
                     Logits logits{row.data(), vocab_size};
-                    const auto token = _sample_block_token(sequences[block], params(block), logits, *contexts[block]);
-                    if (!token) {
+                    if (!_sample_block_token(sequences[block], params(block), logits, *contexts[block])) {
                         break;
                     }
-                    previous_token = *token;
                 }
                 return position;
             }));
@@ -1677,9 +1672,7 @@ std::vector<SequenceGroupSamplingInfo> Sampler::_sample_blocks(const std::vector
                         return true;
                     }
                     rows[block].resize(vocab_size);
-                    if (!m_block_row_source->fill_row(block, position, previous_tokens[block], rows[block].data())) {
-                        return false;
-                    }
+                    m_block_row_source->fill_row(block, position, rows[block].data());
                     Logits logits{rows[block].data(), vocab_size};
                     const auto token = _sample_block_token(sequences[block], params(block), logits, *contexts[block]);
                     if (!token) {

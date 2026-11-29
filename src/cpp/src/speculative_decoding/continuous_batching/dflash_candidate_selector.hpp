@@ -69,7 +69,7 @@ public:
 
     std::optional<BlockToken> draw_token(size_t block, size_t position, const GenerationConfig& config) const override;
 
-    bool fill_row(size_t block, size_t position, int64_t previous_token, float* row) const override;
+    void fill_row(size_t block, size_t position, float* row) const override;
 
     // Microseconds the Markov head ran since the last call. The head runs during sampling, after the draft's
     // inference timer stops, so the draft reports this apart from its backbone and its sampling.

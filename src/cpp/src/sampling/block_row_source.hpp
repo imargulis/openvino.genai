@@ -72,9 +72,9 @@ public:
         return std::nullopt;
     }
 
-    // Writes the vocabulary row of the block's `position` that follows previous_token, the anchor at position 0, or
-    // returns false to end the block before the position. Called concurrently for different blocks.
-    virtual bool fill_row(size_t block, size_t position, int64_t previous_token, float* row) const = 0;
+    // Writes the vocabulary row of the block's `position`; a position-major source writes the row after the token
+    // step() received for the block. Called concurrently for different blocks.
+    virtual void fill_row(size_t block, size_t position, float* row) const = 0;
 };
 
 }  // namespace ov::genai

@@ -2138,8 +2138,8 @@ public:
         m_selector->step(position, blocks, previous_tokens);
     }
 
-    bool fill_row(size_t block, size_t position, int64_t previous_token, float* row) const override {
-        return m_selector->fill_row(block, position, previous_token, row);
+    void fill_row(size_t block, size_t position, float* row) const override {
+        m_selector->fill_row(block, position, row);
     }
 
 private:

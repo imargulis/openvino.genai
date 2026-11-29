@@ -202,7 +202,7 @@ std::optional<BlockToken> CandidateSelector::draw_token(size_t block,
     return BlockToken{token, 0.0f, nullptr};
 }
 
-bool CandidateSelector::fill_row(size_t block, size_t position, int64_t, float* row) const {
+void CandidateSelector::fill_row(size_t block, size_t position, float* row) const {
     OPENVINO_ASSERT(!m_candidate_scorer, "A draft with a candidate scorer drafts every block from its lattice.");
     const float* logits = backbone_logits(block, position);
     std::transform(logits, logits + m_vocab_size, row, [this](float logit) {
@@ -212,7 +212,6 @@ bool CandidateSelector::fill_row(size_t block, size_t position, int64_t, float* 
         const float* bias = markov_bias(block);
         std::transform(row, row + m_vocab_size, bias, row, std::plus<float>());
     }
-    return true;
 }
 
 const float* CandidateSelector::backbone_logits(size_t block, size_t position) const {
