@@ -290,7 +290,7 @@ public:
 
     // Block sampling: each gathered row of a request yields one token, in row order, and the tokens replace the
     // request's trailing placeholder tokens. Used by the DFlash draft. A row source gives the row of each token in
-    // place of the gathered row, and its block ends when it has no row for the next position.
+    // place of the gathered row.
     void set_block_sampling(size_t start_offset, std::shared_ptr<BlockRowSource> row_source = nullptr) {
         m_block_sampling = true;
         m_block_sampling_start_offset = start_offset;

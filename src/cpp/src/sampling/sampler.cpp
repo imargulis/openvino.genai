@@ -1613,16 +1613,12 @@ std::vector<SequenceGroupSamplingInfo> Sampler::_sample_blocks(const std::vector
                     return tokens->size();
                 }
                 std::vector<float> row(vocab_size);
-                int64_t previous_token = blocks[block].anchor_token;
-                size_t position = 0;
-                for (; position < blocks[block].num_candidates; ++position) {
-                    if (!m_block_row_source->fill_row(block, position, previous_token, row.data())) {
-                        break;
-                    }
+                for (size_t position = 0; position < blocks[block].num_candidates; ++position) {
+                    m_block_row_source->fill_row(block, position, row.data());
                     Logits logits{row.data(), vocab_size};
-                    previous_token = _sample_block_token(sequences[block], params(block), logits, *contexts[block]);
+                    _sample_block_token(sequences[block], params(block), logits, *contexts[block]);
                 }
-                return position;
+                return blocks[block].num_candidates;
             }));
         }
         wait_all(futures);
@@ -1644,33 +1640,29 @@ std::vector<SequenceGroupSamplingInfo> Sampler::_sample_blocks(const std::vector
                 walking_tokens.push_back(previous_tokens[block]);
             }
             m_block_row_source->step(position, walking, walking_tokens);
-            std::vector<std::future<bool>> futures;
+            std::vector<std::future<void>> futures;
             for (const size_t block : walking) {
-                futures.push_back(m_thread_pool.submit([&, block, position]() -> bool {
+                futures.push_back(m_thread_pool.submit([&, block, position] {
                     if (auto token = m_block_row_source->draw_token(block, position, params(block))) {
                         _append_block_token(sequences[block], *token, *contexts[block]);
                         previous_tokens[block] = token->token;
-                        return true;
+                        return;
                     }
                     rows[block].resize(vocab_size);
-                    if (!m_block_row_source->fill_row(block, position, previous_tokens[block], rows[block].data())) {
-                        return false;
-                    }
+                    m_block_row_source->fill_row(block, position, rows[block].data());
                     Logits logits{rows[block].data(), vocab_size};
                     previous_tokens[block] =
                         _sample_block_token(sequences[block], params(block), logits, *contexts[block]);
-                    return true;
                 }));
             }
             wait_all(futures);
             std::vector<size_t> still_walking;
             for (size_t step = 0; step < walking.size(); ++step) {
                 const size_t block = walking[step];
-                if (futures[step].get()) {
-                    ++num_drawn[block];
-                    if (position + 1 < blocks[block].num_candidates) {
-                        still_walking.push_back(block);
-                    }
+                futures[step].get();
+                ++num_drawn[block];
+                if (position + 1 < blocks[block].num_candidates) {
+                    still_walking.push_back(block);
                 }
             }
             walking = std::move(still_walking);
