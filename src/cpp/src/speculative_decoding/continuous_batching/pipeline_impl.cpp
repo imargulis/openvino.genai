@@ -86,8 +86,10 @@ ContinuousBatchingPipeline::ContinuousBatchingForSpeculativeDecodingImpl::get_ge
     GeneratedRequests result;
     // A sequence keeps the hidden state of the last forward that processed it. Eagle3 and MTP drafts pair every
     // published row with a token of their own, so a request deferred by the last forward publishes no rows.
+    // Other pipelines do not ask the model runner, which a pipeline of the C++ tests may not have.
     const bool publishes_last_forward_only = (eagle_mode_enabled || mtp_mode_enabled) && m_is_validation_mode_enabled;
-    const std::vector<uint64_t>& last_forward_request_ids = m_model_runner->get_last_forward_request_ids();
+    const std::vector<uint64_t>* last_forward_request_ids =
+        publishes_last_forward_only ? &m_model_runner->get_last_forward_request_ids() : nullptr;
     for (const auto& request : m_requests) {
         const auto& request_id = request->get_request_id();
         if (!result.count(request_id)) {
@@ -96,9 +98,9 @@ ContinuousBatchingPipeline::ContinuousBatchingForSpeculativeDecodingImpl::get_ge
         auto& generated_request = result[request_id];
         auto num_processed_tokens = request->get_num_processed_tokens();
         const bool is_deferred =
-            publishes_last_forward_only &&
-            std::find(last_forward_request_ids.begin(), last_forward_request_ids.end(), request_id) ==
-                last_forward_request_ids.end();
+            last_forward_request_ids &&
+            std::find(last_forward_request_ids->begin(), last_forward_request_ids->end(), request_id) ==
+                last_forward_request_ids->end();
         const bool is_tree_search = request->get_sampling_parameters().is_tree_search();
         for (const auto& sequence : request->get_running_sequences()) {
             const auto& sequence_id = sequence->get_grouped_id();
