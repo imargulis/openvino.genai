@@ -95,9 +95,9 @@ private:
     size_t m_snapkv_window_size = 1;
     bool m_is_validation_mode_enabled = true;
     std::map<uint64_t, size_t> m_expected_num_scheduled_tokens;
-    // The draft pairs each of its tokens with the hidden state of the token before it, as EAGLE3 and MTP drafts do,
-    // so its prompt is one token shorter.
-    bool m_has_shifted_draft = false;
+    // This is the main model of an EAGLE3 draft, which pairs each of its tokens with the hidden state of the token
+    // before it, so its prompt is one token shorter.
+    bool m_has_eagle3_draft = false;
 
     class LinearAttentionReservationTransaction {
     public:
@@ -536,8 +536,8 @@ public:
         m_expected_num_scheduled_tokens.erase(request_id);
     }
 
-    void set_has_shifted_draft(bool has_shifted_draft) {
-        m_has_shifted_draft = has_shifted_draft;
+    void set_has_eagle3_draft(bool has_eagle3_draft) {
+        m_has_eagle3_draft = has_eagle3_draft;
     }
 
 private:
@@ -654,13 +654,13 @@ private:
         return std::min(num_scheduled_tokens, num_available_tokens - validation_window);
     }
 
-    // A prompt chunk that stops one token before the end of the prompt ends the prompt of a shifted draft, which then
+    // A prompt chunk that stops one token before the end of the prompt ends the prompt of an EAGLE3 draft, which then
     // proposes candidates before this model has sampled a token. Their validation window would start at the last
-    // prompt token and run as a prompt chunk: without the tree mask of an EAGLE3 tree and without the
-    // linear-attention commit of a speculative window. The chunk stops a token earlier, and the next one runs the
-    // prompt to its end.
-    size_t _fit_shifted_draft_prompt(SequenceGroup::CPtr sequence_group, size_t num_scheduled_tokens) const {
-        if (!m_has_shifted_draft || num_scheduled_tokens == 0 ||
+    // prompt token and run as a prompt chunk, without the tree mask of an EAGLE3 tree. The chunk stops a token
+    // earlier, and the next one runs the prompt to its end. An MTP draft is shifted the same way, but its window
+    // validates correctly from the last prompt token.
+    size_t _fit_eagle3_draft_prompt(SequenceGroup::CPtr sequence_group, size_t num_scheduled_tokens) const {
+        if (!m_has_eagle3_draft || num_scheduled_tokens == 0 ||
             sequence_group->get_running_sequences().front()->get_generated_len() > 0) {
             return num_scheduled_tokens;
         }
@@ -715,7 +715,7 @@ private:
                 }
                 num_scheduled_tokens = std::min(num_scheduled_tokens, m_cache_orchestrator->available_token_slots(sequence_group));
                 num_scheduled_tokens = _fit_validation_window(sequence_group, num_available_tokens, num_scheduled_tokens);
-                num_scheduled_tokens = _fit_shifted_draft_prompt(sequence_group, num_scheduled_tokens);
+                num_scheduled_tokens = _fit_eagle3_draft_prompt(sequence_group, num_scheduled_tokens);
 
                 if (num_scheduled_tokens > 0) {
                     // allocate KV blocks if required

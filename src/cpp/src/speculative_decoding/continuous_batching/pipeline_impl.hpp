@@ -256,7 +256,7 @@ public:
                                                        plugin_config,
                                                        is_validation_mode_enabled) {
         eagle_mode_enabled = true;
-        m_scheduler->set_has_shifted_draft(is_validation_mode_enabled);
+        m_scheduler->set_has_eagle3_draft(is_validation_mode_enabled);
     };
 
     ContinuousBatchingForEagle3DecodingImpl(const std::shared_ptr<ov::Model>& model,
@@ -276,7 +276,7 @@ public:
                                                        plugin_config,
                                                        is_validation_mode_enabled) {
         eagle_mode_enabled = true;
-        m_scheduler->set_has_shifted_draft(is_validation_mode_enabled);
+        m_scheduler->set_has_eagle3_draft(is_validation_mode_enabled);
     };
 
     void step() override {
@@ -395,7 +395,6 @@ public:
                                                        plugin_config,
                                                        is_validation_mode_enabled) {
         mtp_mode_enabled = true;
-        m_scheduler->set_has_shifted_draft(is_validation_mode_enabled);
         validate_prefix_cache_support(scheduler_config, is_validation_mode_enabled);
         m_inputs_embedder = inputs_embedder;
         m_model_runner->set_inputs_embedder(inputs_embedder);

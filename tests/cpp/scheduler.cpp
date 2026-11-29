@@ -3969,21 +3969,21 @@ TEST_P(ValidationWindowSchedulerTest, recompute_runs_its_validation_window_after
 
 INSTANTIATE_TEST_SUITE_P(WithAndWithoutDynamicSplitFuse, ValidationWindowSchedulerTest, ::testing::Bool());
 
-// The prompt of a shifted draft is one token shorter, so a prompt chunk that stopped one token before the end would end
+// The prompt of an EAGLE3 draft is one token shorter, so a prompt chunk that stopped one token before the end would end
 // the draft prompt before the main model samples. The chunk stops a token earlier instead.
-TEST(TestScheduler, prompt_chunk_with_a_shifted_draft_does_not_stop_one_token_before_the_prompt_end) {
+TEST(TestScheduler, prompt_chunk_with_an_eagle3_draft_does_not_stop_one_token_before_the_prompt_end) {
     SchedulerConfig scheduler_config;
     scheduler_config.num_kv_blocks = 32;
     scheduler_config.dynamic_split_fuse = true;
     scheduler_config.max_num_batched_tokens = TEST_BLOCK_SIZE - 1;
     scheduler_config.max_num_seqs = 4;
 
-    for (const bool has_shifted_draft : {false, true}) {
-        SCOPED_TRACE(has_shifted_draft);
+    for (const bool has_eagle3_draft : {false, true}) {
+        SCOPED_TRACE(has_eagle3_draft);
         ContinuousBatchingScheduler scheduler(init_cache_orchestrator(scheduler_config), scheduler_config);
-        scheduler.set_has_shifted_draft(has_shifted_draft);
+        scheduler.set_has_eagle3_draft(has_eagle3_draft);
         std::vector<SequenceGroup::Ptr> requests = {make_validating_request(0)};
-        const size_t first_chunk = has_shifted_draft ? TEST_BLOCK_SIZE - 2 : TEST_BLOCK_SIZE - 1;
+        const size_t first_chunk = has_eagle3_draft ? TEST_BLOCK_SIZE - 2 : TEST_BLOCK_SIZE - 1;
 
         std::ignore = scheduler.schedule(requests);
         EXPECT_EQ(requests[0]->get_num_scheduled_tokens(), first_chunk);
