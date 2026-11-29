@@ -566,8 +566,8 @@ public:
     }
 
     /**
-     * @return The request IDs of the sequence groups processed during the previous `forward` call, in the order of their
-     * inputs such as `block_indices_begins`.
+     * @return The request IDs of the sequence groups processed during the previous `forward` call, in the order of
+     * their inputs such as `block_indices_begins`.
      */
     const std::vector<uint64_t>& get_last_forward_request_ids() const {
         return m_last_forward_request_ids;

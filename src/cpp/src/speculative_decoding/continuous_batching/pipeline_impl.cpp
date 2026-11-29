@@ -86,7 +86,7 @@ ContinuousBatchingPipeline::ContinuousBatchingForSpeculativeDecodingImpl::get_ge
     GeneratedRequests result;
     // A sequence keeps the hidden state of the last forward that processed it. Eagle3 and MTP drafts pair every
     // published row with a token of their own, so a request deferred by the last forward publishes no rows.
-    // Other pipelines do not ask the model runner, which a pipeline of the C++ tests may not have.
+    // A DFlash draft places the rows by their first position and FastDraft reads none, so they publish as before.
     const bool publishes_last_forward_only = (eagle_mode_enabled || mtp_mode_enabled) && m_is_validation_mode_enabled;
     const std::vector<uint64_t>* last_forward_request_ids =
         publishes_last_forward_only ? &m_model_runner->get_last_forward_request_ids() : nullptr;
